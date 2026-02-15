@@ -1,0 +1,40 @@
+# ═══════════════════════════════════════════════════════
+# FleetStream Universal Help-Bot - Standalone Docker Compose
+# ═══════════════════════════════════════════════════════
+# Usage:
+#   docker compose up --build
+#
+# This runs the help bot standalone. For integration with
+# the main FleetStream app, use docker-compose.integration.yml
+# ═══════════════════════════════════════════════════════
+
+services:
+  helpbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fleetstream-helpbot
+    ports:
+      - "8501:8501"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-1.5-flash}
+      - CODEBASE_PATH=/codebase
+      - MAIN_APP_URL=http://fleetstream-app:3000
+      - MAIN_DB_HOST=fleetstream-db
+      - MAIN_DB_PORT=5432
+      - BOT_PORT=8501
+      - BOT_HOST=0.0.0.0
+      - LOG_LEVEL=${LOG_LEVEL:-info}
+      - INDEX_REFRESH_INTERVAL=${INDEX_REFRESH_INTERVAL:-300}
+      - MAX_INDEX_FILES=${MAX_INDEX_FILES:-500}
+    volumes:
+      # Mount the FleetStream codebase as read-only
+      - ${CODEBASE_HOST_PATH:-C:\Users\danie\Desktop\licenta_dani-main}:/codebase:ro
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 15s

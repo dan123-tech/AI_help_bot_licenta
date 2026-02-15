@@ -1,0 +1,107 @@
+# ═══════════════════════════════════════════════════════
+# FleetStream + Help-Bot – Full Integration
+# ═══════════════════════════════════════════════════════
+#
+# Runs everything together on the same Docker network.
+# The main app calls the help bot via Docker DNS.
+#
+# Usage (from app_help_bot/ folder):
+#   docker compose -f docker-compose.integration.yml up --build
+#
+# Services:
+#   - db                   : PostgreSQL 16  (port 5432)
+#   - app                  : Next.js app    (port 3000)
+#   - helpbot              : Help Bot       (port 8501)
+#
+# Access:
+#   - Main App:  http://localhost:3000
+#   - Help Bot:  http://localhost:8501
+# ═══════════════════════════════════════════════════════
+
+services:
+  # ─── PostgreSQL Database ──────────────────────────────
+  db:
+    image: postgres:16-alpine
+    container_name: company-car-sharing-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: company_car_sharing
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - fleetstream
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d company_car_sharing"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  # ─── Main FleetStream App ────────────────────────────
+  app:
+    build:
+      context: ${FLEETSTREAM_PATH:-C:\Users\danie\Desktop\licenta_dani-main}
+      dockerfile: Dockerfile
+    container_name: company-car-sharing-app
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: "postgresql://postgres:postgres@db:5432/company_car_sharing?schema=public"
+      AUTH_SECRET: "${AUTH_SECRET:-dev-secret-at-least-32-chars-long-change-me}"
+      AI_VERIFICATION_URL: "http://host.docker.internal:8080"
+      AI_VERIFY_PATH: "/validate"
+      # Help-Bot URL – uses Docker DNS name
+      HELPBOT_URL: "http://helpbot:8501"
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads_data:/app/public/uploads
+    networks:
+      - fleetstream
+
+  # ─── Universal Help-Bot ──────────────────────────────
+  helpbot:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: fleetstream-helpbot
+    restart: unless-stopped
+    ports:
+      - "8501:8501"
+    environment:
+      - GEMINI_API_KEY=${GEMINI_API_KEY}
+      - GEMINI_MODEL=${GEMINI_MODEL:-gemini-2.0-flash}
+      - CODEBASE_PATH=/codebase
+      - MAIN_APP_URL=http://app:3000
+      - MAIN_DB_HOST=db
+      - MAIN_DB_PORT=5432
+      - BOT_PORT=8501
+      - BOT_HOST=0.0.0.0
+      - LOG_LEVEL=info
+      - INDEX_REFRESH_INTERVAL=300
+      - MAX_INDEX_FILES=500
+    volumes:
+      # Mount the FleetStream source code (read-only)
+      - ${FLEETSTREAM_PATH:-C:\Users\danie\Desktop\licenta_dani-main}:/codebase:ro
+    networks:
+      - fleetstream
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+volumes:
+  postgres_data:
+  uploads_data:
+
+networks:
+  fleetstream:
+    driver: bridge
+    name: fleetstream-network

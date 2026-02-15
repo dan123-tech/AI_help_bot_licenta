@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ bot_name }} - Universal Help Bot</title>
+    <link rel="stylesheet" href="/static/css/style.css">
+    <!-- Markdown rendering -->
+    <script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+    <!-- Code highlighting -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+</head>
+<body>
+    <div class="app-container">
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-header">
+                <div class="logo">
+                    <span class="logo-icon">&#9881;</span>
+                    <span class="logo-text">FleetStream</span>
+                </div>
+                <h2>Help-Bot</h2>
+                <span class="model-badge">{{ gemini_model }}</span>
+            </div>
+
+            <nav class="sidebar-nav">
+                <button class="nav-btn active" data-tab="chat" onclick="switchTab('chat')">
+                    <span class="nav-icon">&#128172;</span> Chat
+                </button>
+                <button class="nav-btn" data-tab="errors" onclick="switchTab('errors')">
+                    <span class="nav-icon">&#128270;</span> Error Search
+                </button>
+                <button class="nav-btn" data-tab="services" onclick="switchTab('services')">
+                    <span class="nav-icon">&#9889;</span> Services
+                </button>
+                <button class="nav-btn" data-tab="codebase" onclick="switchTab('codebase')">
+                    <span class="nav-icon">&#128193;</span> Codebase
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="status-indicator" id="statusIndicator">
+                    <span class="status-dot"></span>
+                    <span class="status-text">Connecting...</span>
+                </div>
+                <button class="btn-sm" onclick="refreshStatus()">Refresh Status</button>
+            </div>
+        </aside>
+
+        <!-- Main Content -->
+        <main class="main-content">
+            <!-- Chat Tab -->
+            <section class="tab-content active" id="tab-chat">
+                <div class="chat-container">
+                    <div class="chat-messages" id="chatMessages">
+                        <div class="message bot-message">
+                            <div class="message-avatar">&#129302;</div>
+                            <div class="message-content">
+                                <div class="message-text">
+                                    <h3>Welcome to FleetStream Help-Bot!</h3>
+                                    <p>I have indexed the entire FleetStream codebase and I'm ready to help. I can:</p>
+                                    <ul>
+                                        <li><strong>Answer questions</strong> about how any part of the system works</li>
+                                        <li><strong>Debug errors</strong> - paste an error message and I'll find the fix</li>
+                                        <li><strong>Explain code</strong> - ask about any file, function, or API route</li>
+                                        <li><strong>Check services</strong> - monitor the health of all Docker services</li>
+                                    </ul>
+                                    <p>Try asking: <em>"How does the authentication flow work?"</em> or <em>"Explain the reservation system"</em></p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chat-input-area">
+                        <div class="input-wrapper">
+                            <textarea
+                                id="chatInput"
+                                placeholder="Ask me anything about FleetStream..."
+                                rows="1"
+                                onkeydown="handleChatKeydown(event)"
+                            ></textarea>
+                            <button class="send-btn" id="sendBtn" onclick="sendMessage()">
+                                <span>&#10148;</span>
+                            </button>
+                        </div>
+                        <div class="input-hints">
+                            <span>Press <kbd>Enter</kbd> to send, <kbd>Shift+Enter</kbd> for new line</span>
+                            <button class="btn-link" onclick="clearChat()">Clear Chat</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Error Search Tab -->
+            <section class="tab-content" id="tab-errors">
+                <div class="panel-content">
+                    <h2>Error Search & Debug</h2>
+                    <p>Paste an error message below. I'll search the codebase for it and suggest the exact fix.</p>
+                    <div class="search-form">
+                        <textarea
+                            id="errorInput"
+                            placeholder="Paste your error message here... (e.g., 'Cannot read properties of undefined' or '401 Unauthorized')"
+                            rows="4"
+                        ></textarea>
+                        <div class="search-options">
+                            <label>
+                                <input type="checkbox" id="aiAnalysis" checked>
+                                Include AI analysis (uses Gemini)
+                            </label>
+                            <button class="btn-primary" onclick="searchError()">
+                                &#128270; Search & Analyze
+                            </button>
+                        </div>
+                    </div>
+                    <div id="errorResults" class="results-area"></div>
+                </div>
+            </section>
+
+            <!-- Services Tab -->
+            <section class="tab-content" id="tab-services">
+                <div class="panel-content">
+                    <h2>Service Monitor</h2>
+                    <p>Check the health and status of all FleetStream services.</p>
+                    <div class="service-actions">
+                        <button class="btn-primary" onclick="checkAllServices()">
+                            &#9889; Check All Services
+                        </button>
+                        <button class="btn-secondary" onclick="loadServices()">
+                            &#128260; Reload
+                        </button>
+                    </div>
+                    <div id="servicesList" class="services-grid"></div>
+                </div>
+            </section>
+
+            <!-- Codebase Tab -->
+            <section class="tab-content" id="tab-codebase">
+                <div class="panel-content">
+                    <h2>Codebase Explorer</h2>
+                    <p>Browse the indexed project structure and search for code.</p>
+                    <div class="search-form">
+                        <div class="inline-search">
+                            <input
+                                type="text"
+                                id="codeSearchInput"
+                                placeholder="Search files and code... (e.g., 'requireSession', 'reservation')"
+                                onkeydown="if(event.key==='Enter') searchCode()"
+                            >
+                            <button class="btn-primary" onclick="searchCode()">Search</button>
+                        </div>
+                    </div>
+                    <div class="codebase-panels">
+                        <div class="panel" id="structurePanel">
+                            <h3>Project Structure</h3>
+                            <pre id="projectTree" class="tree-view">Loading...</pre>
+                        </div>
+                        <div class="panel" id="codeSearchResults">
+                            <h3>Search Results</h3>
+                            <div id="codeResults">Search for something to see results.</div>
+                        </div>
+                    </div>
+                    <div class="reindex-section">
+                        <button class="btn-secondary" onclick="reindexCodebase()">
+                            &#128260; Re-index Codebase
+                        </button>
+                        <span id="indexStatus" class="index-status"></span>
+                    </div>
+                </div>
+            </section>
+        </main>
+    </div>
+
+    <script src="/static/js/app.js"></script>
+</body>
+</html>
